@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { articles } from "@/data/articles";
+import articlesJson from "@/content/articles.json";
+import type { Article } from "@/lib/articles/types";
 import { createArticleMetadata, createOpenGraph } from "./metadata";
 
 describe("createOpenGraph", () => {
@@ -18,7 +19,7 @@ describe("createOpenGraph", () => {
 describe("createArticleMetadata", () => {
   it("describes the article for search engines and social sharing", () => {
     // Given an article
-    const [article] = articles;
+    const [article] = articlesJson as Article[];
 
     // When its metadata is created
     const metadata = createArticleMetadata(article);

@@ -1,6 +1,5 @@
 import { cacheLife, cacheTag } from "next/cache";
-import { articles } from "@/data/articles";
-import { breakingNews } from "@/data/breaking-news";
+import { apiGet } from "@/lib/content/client";
 import type {
   Article,
   ArticleSummary,
@@ -16,19 +15,8 @@ interface SearchArticlesParams {
   limit: number;
 }
 
-function toSummary({ content, ...summary }: Article): ArticleSummary {
-  return summary;
-}
-
-function byNewestFirst(a: Article, b: Article): number {
-  return Date.parse(b.publishedAt) - Date.parse(a.publishedAt);
-}
-
-function matchesQuery(article: Article, query: string): boolean {
-  const haystack = [article.title, article.excerpt, ...article.content]
-    .join(" ")
-    .toLowerCase();
-  return haystack.includes(query.toLowerCase());
+async function getList<T>(path: string, params?: Record<string, string | number | boolean | undefined>) {
+  return (await apiGet<T[]>(path, params)) ?? [];
 }
 
 export async function getFeaturedArticles(): Promise<ArticleSummary[]> {
@@ -36,10 +24,7 @@ export async function getFeaturedArticles(): Promise<ArticleSummary[]> {
   cacheLife("hours");
   cacheTag("articles");
 
-  return articles
-    .filter((article) => article.isFeatured)
-    .sort(byNewestFirst)
-    .map(toSummary);
+  return getList<ArticleSummary>("/api/articles", { featured: true });
 }
 
 export async function getArticleSlugs(): Promise<string[]> {
@@ -47,6 +32,7 @@ export async function getArticleSlugs(): Promise<string[]> {
   cacheLife("hours");
   cacheTag("articles");
 
+  const articles = await getList<ArticleSummary>("/api/articles");
   return articles.map((article) => article.slug);
 }
 
@@ -55,7 +41,7 @@ export async function getArticleBySlug(slug: string): Promise<Article | null> {
   cacheLife("hours");
   cacheTag("articles", `article:${slug}`);
 
-  return articles.find((article) => article.slug === slug) ?? null;
+  return apiGet<Article>(`/api/articles/${encodeURIComponent(slug)}`);
 }
 
 export async function getTrendingArticles(
@@ -65,11 +51,10 @@ export async function getTrendingArticles(
   cacheLife("minutes");
   cacheTag("trending");
 
-  return articles
-    .filter((article) => article.slug !== excludeSlug)
-    .sort((a, b) => a.trendingRank - b.trendingRank)
-    .slice(0, TRENDING_ARTICLES_LIMIT)
-    .map(toSummary);
+  return getList<ArticleSummary>("/api/trending", {
+    exclude: excludeSlug,
+    limit: TRENDING_ARTICLES_LIMIT,
+  });
 }
 
 export async function searchArticles({
@@ -81,12 +66,7 @@ export async function searchArticles({
   cacheLife("hours");
   cacheTag("articles");
 
-  return articles
-    .filter((article) => !category || article.category === category)
-    .filter((article) => !query || matchesQuery(article, query))
-    .sort(byNewestFirst)
-    .slice(0, limit)
-    .map(toSummary);
+  return getList<ArticleSummary>("/api/articles", { q: query, category, limit });
 }
 
 export async function getLatestBreakingNews(): Promise<BreakingNews | null> {
@@ -94,8 +74,6 @@ export async function getLatestBreakingNews(): Promise<BreakingNews | null> {
   cacheLife("seconds");
   cacheTag("breaking-news");
 
-  const [latest] = [...breakingNews].sort(
-    (a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt),
-  );
+  const [latest] = await getList<BreakingNews>("/api/breaking-news");
   return latest ?? null;
 }

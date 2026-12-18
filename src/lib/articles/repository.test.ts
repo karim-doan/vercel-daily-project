@@ -1,9 +1,10 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ cacheLife: vi.fn(), cacheTag: vi.fn() }));
 
 import {
   getArticleBySlug,
+  getArticleSlugs,
   getFeaturedArticles,
   getLatestBreakingNews,
   getTrendingArticles,
@@ -11,87 +12,114 @@ import {
   TRENDING_ARTICLES_LIMIT,
 } from "./repository";
 
-describe("getArticleBySlug", () => {
-  it("returns the full article for a known slug", async () => {
-    // Given a slug that exists
-    // When the article is requested
-    const article = await getArticleBySlug(
-      "streaming-first-rendering-goes-mainstream",
-    );
+const API = "https://api.test";
+const fetchMock = vi.fn<(input: URL, init?: RequestInit) => Promise<Response>>();
 
-    // Then it includes its body content
-    expect(article?.content.length).toBeGreaterThan(0);
-  });
+function lastRequestedUrl(): URL {
+  return fetchMock.mock.lastCall![0];
+}
 
-  it("returns null for an unknown slug", async () => {
-    expect(await getArticleBySlug("does-not-exist")).toBeNull();
-  });
+beforeEach(() => {
+  vi.stubEnv("API_BASE_URL", API);
+  vi.stubGlobal("fetch", fetchMock);
+  fetchMock.mockResolvedValue(Response.json([]));
+});
+
+afterEach(() => {
+  fetchMock.mockReset();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
 });
 
 describe("getFeaturedArticles", () => {
-  it("returns summaries without body content, newest first", async () => {
-    // Given featured articles in the dataset
-    // When they are listed
+  it("requests featured articles from the articles endpoint", async () => {
+    // Given an API that returns one featured article
+    fetchMock.mockResolvedValue(Response.json([{ slug: "a" }]));
+
+    // When featured articles are loaded
     const featured = await getFeaturedArticles();
 
-    // Then bodies are stripped and dates are descending
-    expect(featured.length).toBeGreaterThanOrEqual(6);
-    expect(featured.every((article) => !("content" in article))).toBe(true);
-    const dates = featured.map((article) => Date.parse(article.publishedAt));
-    expect(dates).toEqual([...dates].sort((a, b) => b - a));
+    // Then the endpoint is called with the featured filter and the data is returned
+    expect(lastRequestedUrl().href).toBe(`${API}/api/articles?featured=true`);
+    expect(featured).toEqual([{ slug: "a" }]);
+  });
+});
+
+describe("getArticleSlugs", () => {
+  it("maps the article list to slugs", async () => {
+    fetchMock.mockResolvedValue(Response.json([{ slug: "a" }, { slug: "b" }]));
+
+    expect(await getArticleSlugs()).toEqual(["a", "b"]);
+  });
+});
+
+describe("getArticleBySlug", () => {
+  it("returns the article from the slug endpoint", async () => {
+    fetchMock.mockResolvedValue(Response.json({ slug: "a", content: ["x"] }));
+
+    const article = await getArticleBySlug("a");
+
+    expect(lastRequestedUrl().href).toBe(`${API}/api/articles/a`);
+    expect(article?.content).toEqual(["x"]);
+  });
+
+  it("returns null when the API responds with 404", async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 404 }));
+
+    expect(await getArticleBySlug("does-not-exist")).toBeNull();
+  });
+
+  it("encodes the slug in the request path", async () => {
+    await getArticleBySlug("a/b");
+
+    expect(lastRequestedUrl().pathname).toBe("/api/articles/a%2Fb");
   });
 });
 
 describe("getTrendingArticles", () => {
-  it("excludes the current article and respects the limit", async () => {
-    // Given the article being read
-    const currentSlug = "streaming-first-rendering-goes-mainstream";
+  it("excludes the current article and passes the limit", async () => {
+    await getTrendingArticles("current");
 
-    // When trending articles are requested for it
-    const trending = await getTrendingArticles(currentSlug);
-
-    // Then it is not recommended to itself
-    expect(trending).toHaveLength(TRENDING_ARTICLES_LIMIT);
-    expect(trending.some((article) => article.slug === currentSlug)).toBe(false);
+    const { searchParams } = lastRequestedUrl();
+    expect(searchParams.get("exclude")).toBe("current");
+    expect(searchParams.get("limit")).toBe(String(TRENDING_ARTICLES_LIMIT));
   });
 });
 
 describe("searchArticles", () => {
-  it("matches the query case-insensitively", async () => {
-    // Given an upper-case query
-    // When searching
-    const results = await searchArticles({ query: "CACHING", limit: 5 });
+  it("sends the query, category and limit", async () => {
+    await searchArticles({ query: "caching", category: "ai", limit: 5 });
 
-    // Then matching articles are found
-    expect(results.map((article) => article.slug)).toContain(
-      "caching-is-a-product-decision-not-a-flag",
-    );
+    const { searchParams } = lastRequestedUrl();
+    expect(searchParams.get("q")).toBe("caching");
+    expect(searchParams.get("category")).toBe("ai");
+    expect(searchParams.get("limit")).toBe("5");
   });
 
-  it("filters by category", async () => {
-    const results = await searchArticles({ category: "security", limit: 5 });
+  it("omits filters that were not provided", async () => {
+    await searchArticles({ limit: 6 });
 
-    expect(results.length).toBeGreaterThan(0);
-    expect(results.every((article) => article.category === "security")).toBe(true);
-  });
-
-  it("caps the number of results at the limit", async () => {
-    const results = await searchArticles({ limit: 2 });
-
-    expect(results).toHaveLength(2);
-  });
-
-  it("returns an empty list when nothing matches", async () => {
-    const results = await searchArticles({ query: "zzzzzz", limit: 5 });
-
-    expect(results).toEqual([]);
+    expect(lastRequestedUrl().searchParams.has("q")).toBe(false);
+    expect(lastRequestedUrl().searchParams.has("category")).toBe(false);
   });
 });
 
 describe("getLatestBreakingNews", () => {
-  it("returns the most recent item", async () => {
-    const news = await getLatestBreakingNews();
+  it("returns the first item of the list", async () => {
+    fetchMock.mockResolvedValue(Response.json([{ id: "bn-002" }, { id: "bn-001" }]));
 
-    expect(news?.id).toBe("bn-002");
+    expect((await getLatestBreakingNews())?.id).toBe("bn-002");
+  });
+
+  it("returns null when there is no breaking news", async () => {
+    expect(await getLatestBreakingNews()).toBeNull();
+  });
+});
+
+describe("API failures", () => {
+  it("throws instead of rendering empty pages when the API errors", async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 500 }));
+
+    await expect(getFeaturedArticles()).rejects.toThrow(/500/);
   });
 });
