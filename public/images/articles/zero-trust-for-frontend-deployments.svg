@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <filter id="blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="55"/></filter>
+    <pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.4" fill="#fff" opacity="0.18"/></pattern>
+  </defs>
+  <rect width="1200" height="630" fill="#06121f"/>
+  <g filter="url(#blur)">
+    <rect x="484" y="-35" width="516" height="258" rx="64.5" fill="#3b82f6" opacity="0.59" transform="rotate(9 742 94)"/>
+    <circle cx="495" cy="443" r="135" fill="#22d3ee" opacity="0.45"/>
+    <rect x="-51" y="342.5" width="394" height="197" rx="49.25" fill="#818cf8" opacity="0.49" transform="rotate(28 146 441)"/>
+    <circle cx="505" cy="548" r="343" fill="#3b82f6" opacity="0.49"/>
+    <rect x="624" y="339.5" width="386" height="193" rx="48.25" fill="#22d3ee" opacity="0.44" transform="rotate(-3 817 436)"/>
+    <circle cx="606" cy="423" r="245" fill="#818cf8" opacity="0.63"/>
+  </g>
+  <rect width="1200" height="630" fill="url(#dots)"/>
+</svg>
