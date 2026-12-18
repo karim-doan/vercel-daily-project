@@ -7,11 +7,6 @@ import type {
   CategorySlug,
 } from "@/lib/articles/types";
 
-/**
- * Server-side content store. Only the Route Handlers under `app/api` read from
- * here; the rest of the app goes through the HTTP API via the repository.
- */
-
 const articles = articlesJson as Article[];
 const breakingNews = breakingNewsJson as BreakingNews[];
 

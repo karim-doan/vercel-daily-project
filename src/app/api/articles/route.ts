@@ -2,10 +2,6 @@ import { NextResponse, type NextRequest } from "next/server";
 import { parseCategory, parseLimit } from "@/lib/content/params";
 import { listArticles } from "@/lib/content/store";
 
-/**
- * GET /api/articles?featured=true&category=ai&q=caching&limit=5
- * Article summaries (no body), newest first.
- */
 export function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const category = parseCategory(params.get("category"));

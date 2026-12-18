@@ -10,7 +10,6 @@ export function parseLimit(value: string | null): number | undefined {
   return Math.min(limit, MAX_LIMIT);
 }
 
-/** Returns `undefined` when absent and `null` when present but not a category. */
 export function parseCategory(value: string | null): CategorySlug | undefined | null {
   if (value === null || value === "") return undefined;
   return isCategorySlug(value) ? value : null;

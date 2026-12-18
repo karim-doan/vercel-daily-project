@@ -33,13 +33,10 @@ afterEach(() => {
 
 describe("getFeaturedArticles", () => {
   it("requests featured articles from the articles endpoint", async () => {
-    // Given an API that returns one featured article
     fetchMock.mockResolvedValue(Response.json([{ slug: "a" }]));
 
-    // When featured articles are loaded
     const featured = await getFeaturedArticles();
 
-    // Then the endpoint is called with the featured filter and the data is returned
     expect(lastRequestedUrl().href).toBe(`${API}/api/articles?featured=true`);
     expect(featured).toEqual([{ slug: "a" }]);
   });

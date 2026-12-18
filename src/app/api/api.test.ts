@@ -10,12 +10,9 @@ const slugContext = (slug: string) => ({ params: Promise.resolve({ slug }) });
 
 describe("GET /api/articles", () => {
   it("lists featured article summaries", async () => {
-    // Given a request for featured articles
-    // When the endpoint responds
     const response = await getArticles(request("/api/articles?featured=true"));
     const body = await response.json();
 
-    // Then it returns summaries without bodies
     expect(response.status).toBe(200);
     expect(body.length).toBeGreaterThanOrEqual(6);
     expect(body[0]).not.toHaveProperty("content");

@@ -8,11 +8,8 @@ import {
 
 describe("findArticle", () => {
   it("returns the full article for a known slug", () => {
-    // Given a slug that exists
-    // When the article is looked up
     const article = findArticle("streaming-first-rendering-goes-mainstream");
 
-    // Then it includes its body content
     expect(article?.content.length).toBeGreaterThan(0);
   });
 
@@ -23,11 +20,8 @@ describe("findArticle", () => {
 
 describe("listArticles", () => {
   it("returns summaries without body content, newest first", () => {
-    // Given the featured articles in the dataset
-    // When they are listed
     const featured = listArticles({ featured: true });
 
-    // Then bodies are stripped and dates are descending
     expect(featured.length).toBeGreaterThanOrEqual(6);
     expect(featured.every((article) => !("content" in article))).toBe(true);
     const dates = featured.map((article) => Date.parse(article.publishedAt));
@@ -35,11 +29,8 @@ describe("listArticles", () => {
   });
 
   it("matches the query case-insensitively", () => {
-    // Given an upper-case query
-    // When searching
     const results = listArticles({ query: "CACHING", limit: 5 });
 
-    // Then matching articles are found
     expect(results.map((article) => article.slug)).toContain(
       "caching-is-a-product-decision-not-a-flag",
     );
@@ -63,13 +54,10 @@ describe("listArticles", () => {
 
 describe("listTrending", () => {
   it("excludes the current article and respects the limit", () => {
-    // Given the article being read
     const currentSlug = "streaming-first-rendering-goes-mainstream";
 
-    // When trending articles are requested for it
     const trending = listTrending({ excludeSlug: currentSlug, limit: 4 });
 
-    // Then it is not recommended to itself
     expect(trending).toHaveLength(4);
     expect(trending.some((article) => article.slug === currentSlug)).toBe(false);
   });
